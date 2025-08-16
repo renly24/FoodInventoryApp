@@ -5,6 +5,19 @@ export interface InventoryItem {
   unit: string;
   price?: number;
   expiryDate?: string;
+  category?: string;
+}
+
+export interface ShoppingItem {
+  id: number;
+  name: string;
+  quantity: number;
+  unit: string;
+  price?: number;
+  note?: string;
+  category?: "食品" | "日用品" | "その他";
+  priority?: "high" | "medium" | "low";
+  isPurchased?: boolean;
 }
 
 export interface Recipe {
@@ -28,19 +41,6 @@ export interface Ingredient {
   name: string;
   amount: number;
   unit: string;
-}
-
-export interface ManualShoppingItem {
-  id: number;
-  name: string;
-  note?: string;
-  price?: number;
-  expiryDate?: string;
-  category?: string;
-  priority?: "high" | "medium" | "low";
-  quantity?: number;
-  unit?: string;
-  isPurchased?: boolean;
 }
 
 export interface UnitOption {

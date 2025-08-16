@@ -1,6 +1,7 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import {
   Alert,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -21,6 +22,9 @@ interface InventoryTabProps {
   setInventory: (inventory: InventoryItem[]) => void;
 }
 
+type FilterType = "all" | "lowStock" | "hasExpiry";
+type CategoryFilter = "all" | "食品" | "日用品" | "その他";
+
 export const InventoryTab: React.FC<InventoryTabProps> = ({
   inventory,
   setInventory,
@@ -31,6 +35,11 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
   const [foodPrice, setFoodPrice] = useState("");
   const [foodExpiry, setFoodExpiry] = useState("");
   const [isFormExpanded, setIsFormExpanded] = useState(false);
+
+  // 検索・フィルター状態
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterType, setFilterType] = useState<FilterType>("all");
+  const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("all");
 
   const addFood = async () => {
     if (!foodName.trim() || !foodQuantity || parseFloat(foodQuantity) < 0) {
@@ -68,6 +77,7 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
         unit: foodUnit,
         price,
         expiryDate: foodExpiry || undefined,
+        category: "食品", // デフォルトカテゴリ
       };
       updatedInventory = [...inventory, newFood];
     }
@@ -102,6 +112,33 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
       },
     ]);
   };
+
+  // フィルタリングされたアイテムリスト
+  const filteredInventory = useMemo(() => {
+    let items = [...inventory];
+
+    // 検索フィルター
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase().trim();
+      items = items.filter((item) => item.name.toLowerCase().includes(query));
+    }
+
+    // タイプフィルター
+    if (filterType !== "all") {
+      if (filterType === "lowStock") {
+        items = items.filter((item) => item.quantity <= 1);
+      } else if (filterType === "hasExpiry") {
+        items = items.filter((item) => item.expiryDate);
+      }
+    }
+
+    // カテゴリフィルター
+    if (categoryFilter !== "all") {
+      items = items.filter((item) => item.category === categoryFilter);
+    }
+
+    return items;
+  }, [inventory, searchQuery, filterType, categoryFilter]);
 
   return (
     <View style={styles.container}>
@@ -176,66 +213,228 @@ export const InventoryTab: React.FC<InventoryTabProps> = ({
         </View>
       )}
 
+      {/* 検索バー */}
+      <View style={styles.searchContainer}>
+        <TextInput
+          style={styles.searchInput}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="🔍 商品名で検索..."
+          placeholderTextColor="#999"
+        />
+      </View>
+
+      {/* フィルターチップ */}
+      <View style={styles.filterContainer}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View style={styles.filterChips}>
+            {/* タイプフィルター */}
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                filterType === "all" && styles.activeFilterChip,
+              ]}
+              onPress={() => setFilterType("all")}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  filterType === "all" && styles.activeFilterChipText,
+                ]}
+              >
+                すべて
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                filterType === "lowStock" && styles.activeFilterChip,
+              ]}
+              onPress={() => setFilterType("lowStock")}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  filterType === "lowStock" && styles.activeFilterChipText,
+                ]}
+              >
+                ⚠️ 在庫少
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                filterType === "hasExpiry" && styles.activeFilterChip,
+              ]}
+              onPress={() => setFilterType("hasExpiry")}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  filterType === "hasExpiry" && styles.activeFilterChipText,
+                ]}
+              >
+                📅 期限あり
+              </Text>
+            </TouchableOpacity>
+
+            {/* カテゴリフィルター */}
+            <View style={styles.filterSeparator} />
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                categoryFilter === "all" && styles.activeFilterChip,
+              ]}
+              onPress={() => setCategoryFilter("all")}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  categoryFilter === "all" && styles.activeFilterChipText,
+                ]}
+              >
+                全カテゴリ
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                categoryFilter === "食品" && styles.activeFilterChip,
+              ]}
+              onPress={() => setCategoryFilter("食品")}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  categoryFilter === "食品" && styles.activeFilterChipText,
+                ]}
+              >
+                食品
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                categoryFilter === "日用品" && styles.activeFilterChip,
+              ]}
+              onPress={() => setCategoryFilter("日用品")}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  categoryFilter === "日用品" && styles.activeFilterChipText,
+                ]}
+              >
+                日用品
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[
+                styles.filterChip,
+                categoryFilter === "その他" && styles.activeFilterChip,
+              ]}
+              onPress={() => setCategoryFilter("その他")}
+            >
+              <Text
+                style={[
+                  styles.filterChipText,
+                  categoryFilter === "その他" && styles.activeFilterChipText,
+                ]}
+              >
+                その他
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </ScrollView>
+      </View>
+
       {/* 在庫リスト */}
       <View style={styles.inventorySection}>
         <View style={styles.resultHeader}>
           <Text style={styles.inventoryListTitle}>
-            在庫一覧 ({inventory.length}件)
+            在庫一覧 ({filteredInventory.length}件)
           </Text>
         </View>
-
-        {inventory.length === 0 ? (
-          <Card style={styles.emptyCard}>
-            <Text style={styles.emptyText}>まだ在庫がありません</Text>
-            <Text style={styles.emptySubtext}>
-              上のフォームから追加してみましょう！
-            </Text>
-          </Card>
-        ) : (
-          inventory.map((item) => (
-            <Card key={item.id} style={styles.inventoryCard}>
-              <View style={styles.itemHeader}>
-                <View style={styles.itemInfo}>
-                  <Text style={styles.itemName}>{item.name}</Text>
-                  <View style={styles.itemDetails}>
-                    <Chip
-                      label={`${item.quantity} ${item.unit}`}
-                      variant={item.quantity <= 1 ? "category" : "default"}
-                      selected={item.quantity <= 1}
-                    />
-                    {item.price != null && (
-                      <Text style={styles.itemPrice}>
-                        {jpy(item.price)} / {item.unit}
+        <ScrollView>
+          {filteredInventory.length === 0 ? (
+            <Card style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                {searchQuery.trim() ||
+                filterType !== "all" ||
+                categoryFilter !== "all"
+                  ? "条件に一致する商品がありません"
+                  : "まだ在庫がありません"}
+              </Text>
+              <Text style={styles.emptySubtext}>
+                {searchQuery.trim() ||
+                filterType !== "all" ||
+                categoryFilter !== "all"
+                  ? "検索条件を変更してみてください"
+                  : "上のフォームから追加してみましょう！"}
+              </Text>
+            </Card>
+          ) : (
+            filteredInventory.map((item) => (
+              <Card key={item.id} style={styles.inventoryCard}>
+                <View style={styles.itemHeader}>
+                  <View style={styles.itemInfo}>
+                    <Text style={styles.itemName}>{item.name}</Text>
+                    <View style={styles.itemDetails}>
+                      <Chip
+                        label={`${item.quantity} ${item.unit}`}
+                        variant={item.quantity <= 1 ? "category" : "default"}
+                        selected={item.quantity <= 1}
+                      />
+                      {item.price != null && (
+                        <Text style={styles.itemPrice}>
+                          {jpy(item.price)} / {item.unit}
+                        </Text>
+                      )}
+                    </View>
+                    {item.expiryDate && (
+                      <Text style={styles.itemExpiry}>
+                        期限: {item.expiryDate}
+                      </Text>
+                    )}
+                    {item.note && (
+                      <Text style={styles.itemNote}>メモ: {item.note}</Text>
+                    )}
+                    {item.category && (
+                      <Text style={styles.itemCategory}>
+                        カテゴリ: {item.category}
                       </Text>
                     )}
                   </View>
-                  {item.expiryDate && (
-                    <Text style={styles.itemExpiry}>
-                      期限: {item.expiryDate}
-                    </Text>
-                  )}
-                </View>
 
-                <View style={styles.itemActions}>
-                  {item.quantity <= 1 && (
-                    <Chip
-                      label="⚠️ 少ない"
-                      variant="category"
-                      selected={true}
-                      style={styles.warningChip}
-                    />
-                  )}
-                  <Button
-                    title="削除"
-                    onPress={() => removeFood(item.id)}
-                    variant="error"
-                    size="sm"
-                  />
+                  <View style={styles.itemActions}>
+                    {item.quantity <= 1 && (
+                      <Chip
+                        label="⚠️ 少ない"
+                        variant="category"
+                        selected={true}
+                        style={styles.warningChip}
+                      />
+                    )}
+                    <View style={styles.buttonGroup}>
+                      <Button
+                        title="削除"
+                        onPress={() => removeFood(item.id)}
+                        variant="error"
+                        size="sm"
+                      />
+                    </View>
+                  </View>
                 </View>
-              </View>
-            </Card>
-          ))
-        )}
+              </Card>
+            ))
+          )}
+        </ScrollView>
       </View>
     </View>
   );
@@ -405,12 +604,28 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.xs,
     color: theme.colors.onSurfaceVariant,
   },
+  itemNote: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.onSurfaceVariant,
+    fontStyle: "italic",
+  },
+  itemCategory: {
+    fontSize: theme.fontSize.xs,
+    color: theme.colors.onSurfaceVariant,
+  },
   itemActions: {
     alignItems: "flex-end",
     gap: theme.spacing.sm,
   },
   warningChip: {
     marginBottom: theme.spacing.sm,
+  },
+  shoppingChip: {
+    marginBottom: theme.spacing.sm,
+  },
+  buttonGroup: {
+    flexDirection: "column",
+    gap: theme.spacing.xs,
   },
   button: {
     backgroundColor: "#ff9a9e",
@@ -432,5 +647,60 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: 12,
     paddingHorizontal: 4,
+  },
+  // 検索バーのスタイル
+  searchContainer: {
+    marginBottom: 16,
+  },
+  searchInput: {
+    backgroundColor: "white",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 25,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    fontSize: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
+  // フィルターのスタイル
+  filterContainer: {
+    marginBottom: 16,
+  },
+  filterChips: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 4,
+    gap: 8,
+  },
+  filterChip: {
+    backgroundColor: "#f8f9fa",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    marginRight: 8,
+  },
+  activeFilterChip: {
+    backgroundColor: "#74b9ff",
+    borderColor: "#74b9ff",
+  },
+  filterChipText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#666",
+  },
+  activeFilterChipText: {
+    color: "white",
+  },
+  filterSeparator: {
+    width: 1,
+    height: 20,
+    backgroundColor: "#e0e0e0",
+    marginHorizontal: 8,
   },
 });

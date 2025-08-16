@@ -1,35 +1,35 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { InventoryItem, ManualShoppingItem, MealRecord, Recipe } from "../types";
+import { InventoryItem, MealRecord, Recipe, ShoppingItem } from "../types";
 
 export interface AppData {
   inventory: InventoryItem[];
+  shoppingList: ShoppingItem[];
   recipes: Recipe[];
   mealHistory: MealRecord[];
-  manualShoppingList: ManualShoppingItem[];
 }
 
 export const loadData = async (): Promise<AppData> => {
   try {
-    const [inv, rec, meals, shop] = await Promise.all([
+    const [inv, shopping, rec, meals] = await Promise.all([
       AsyncStorage.getItem("inventory"),
+      AsyncStorage.getItem("shoppingList"),
       AsyncStorage.getItem("recipes"),
       AsyncStorage.getItem("mealHistory"),
-      AsyncStorage.getItem("manualShoppingList"),
     ]);
 
     return {
       inventory: inv ? JSON.parse(inv) : [],
+      shoppingList: shopping ? JSON.parse(shopping) : [],
       recipes: rec ? JSON.parse(rec) : [],
       mealHistory: meals ? JSON.parse(meals) : [],
-      manualShoppingList: shop ? JSON.parse(shop) : [],
     };
   } catch (e) {
     console.warn("❌ ローカルデータ復元に失敗:", e);
     return {
       inventory: [],
+      shoppingList: [],
       recipes: [],
       mealHistory: [],
-      manualShoppingList: [],
     };
   }
 };
@@ -38,9 +38,9 @@ export const saveAllData = async (data: AppData): Promise<void> => {
   try {
     await Promise.all([
       AsyncStorage.setItem("inventory", JSON.stringify(data.inventory)),
+      AsyncStorage.setItem("shoppingList", JSON.stringify(data.shoppingList)),
       AsyncStorage.setItem("recipes", JSON.stringify(data.recipes)),
       AsyncStorage.setItem("mealHistory", JSON.stringify(data.mealHistory)),
-      AsyncStorage.setItem("manualShoppingList", JSON.stringify(data.manualShoppingList)),
     ]);
     console.log("✅ ローカル保存完了");
   } catch (e) {
@@ -49,19 +49,23 @@ export const saveAllData = async (data: AppData): Promise<void> => {
   }
 };
 
-export const saveInventory = async (inventory: InventoryItem[]): Promise<void> => {
+export const saveInventory = async (
+  inventory: InventoryItem[]
+): Promise<void> => {
   try {
     await AsyncStorage.setItem("inventory", JSON.stringify(inventory));
-    console.log("✅ 在庫保存完了");
+    console.log("✅ 在庫・買い物リスト保存完了");
   } catch (e) {
-    console.warn("❌ 在庫保存に失敗:", e);
+    console.warn("❌ 在庫・買い物リスト保存に失敗:", e);
     throw e;
   }
 };
 
-export const saveShoppingList = async (shoppingList: ManualShoppingItem[]): Promise<void> => {
+export const saveShoppingList = async (
+  shoppingList: ShoppingItem[]
+): Promise<void> => {
   try {
-    await AsyncStorage.setItem("manualShoppingList", JSON.stringify(shoppingList));
+    await AsyncStorage.setItem("shoppingList", JSON.stringify(shoppingList));
     console.log("✅ 買い物リスト保存完了");
   } catch (e) {
     console.warn("❌ 買い物リスト保存に失敗:", e);
@@ -79,7 +83,9 @@ export const saveRecipes = async (recipes: Recipe[]): Promise<void> => {
   }
 };
 
-export const saveMealHistory = async (mealHistory: MealRecord[]): Promise<void> => {
+export const saveMealHistory = async (
+  mealHistory: MealRecord[]
+): Promise<void> => {
   try {
     await AsyncStorage.setItem("mealHistory", JSON.stringify(mealHistory));
     console.log("✅ 食事記録保存完了");
