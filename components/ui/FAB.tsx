@@ -11,6 +11,9 @@ type Props = {
   backgroundColor?: string;
   iconColor?: string;
   accessibilityLabel?: string;
+    bottom?: number;                       
+  right?: number;                      
+  respectSafeArea?: boolean;      
 };
 
 export function PositionedFAB({
@@ -37,7 +40,7 @@ export function PositionedFAB({
           height: size,
           borderRadius: radius,
           right: 16,
-          bottom: 16 + Math.max(insets.bottom - 8, 0), // iPhoneのホームインジケータ回避
+          bottom: 26 + Math.max(insets.bottom - 8, 0), // iPhoneのホームインジケータ回避
           backgroundColor,
         },
         style,

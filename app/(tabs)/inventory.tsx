@@ -257,6 +257,7 @@ export default function ShoppingScreen() {
         onPress={openAddModal}
         icon="pencil-plus"
         accessibilityLabel="在庫を追加"
+         style={{ bottom: 96 }} 
       />
 
       <CustomModal visible={isModalVisible} onClose={closeModal}>
