@@ -13,12 +13,7 @@ import {
   saveMealHistory,
   saveShoppingList,
 } from "../services/storage";
-import {
-  InventoryItem,
-  ManualShoppingItem,
-  MealRecord,
-  Recipe,
-} from "../types";
+import { InventoryItem, MealRecord, Recipe, ShoppingItem } from "../types";
 import { CustomPicker } from "./CustomPicker";
 
 interface MealTabProps {
@@ -27,8 +22,8 @@ interface MealTabProps {
   recipes: Recipe[];
   mealHistory: MealRecord[];
   setMealHistory: (history: MealRecord[]) => void;
-  manualShoppingList: ManualShoppingItem[];
-  setManualShoppingList: (list: ManualShoppingItem[]) => void;
+  ShoppingList: ShoppingItem[];
+  setShoppingList: (history: ShoppingItem[]) => void;
 }
 
 export const MealTab: React.FC<MealTabProps> = ({
@@ -37,8 +32,8 @@ export const MealTab: React.FC<MealTabProps> = ({
   recipes,
   mealHistory,
   setMealHistory,
-  manualShoppingList,
-  setManualShoppingList,
+  ShoppingList,
+  setShoppingList,
 }) => {
   const [selectedMeal, setSelectedMeal] = useState("");
   const [isFormExpanded, setIsFormExpanded] = useState(false);
@@ -93,24 +88,35 @@ export const MealTab: React.FC<MealTabProps> = ({
               message + "\n\nOKで追加 / キャンセルでスキップ"
             );
             if (ok) {
-              setManualShoppingList((prev) => {
-                if (prev.some((p) => p.name === ing.name)) return prev;
-                const updated = [
-                  ...prev,
+              const idx = ShoppingList.findIndex(
+                (p) => p.name === ing.name && p.unit === ing.unit
+              );
+              let updated: ShoppingItem[];
+              if (idx !== -1) {
+                // 既存項目がある場合はquantityを加算
+                updated = ShoppingList.map((item, i) =>
+                  i === idx
+                    ? { ...item, quantity: item.quantity + ing.missing }
+                    : item
+                );
+              } else {
+                // 新規項目として追加
+                updated = [
+                  ...ShoppingList,
                   {
                     id: Date.now() + Math.random(),
                     name: ing.name,
-                    note: `${ing.missing}${ing.unit}必要`,
-                    category: "食品",
-                    priority: "medium" as const,
                     quantity: ing.missing,
                     unit: ing.unit,
+                    note: `${ing.missing}${ing.unit}必要`,
+                    category: "食品",
+                    priority: "medium",
                     isPurchased: false,
                   },
                 ];
-                saveShoppingList(updated).catch(() => {});
-                return updated;
-              });
+              }
+              saveShoppingList(updated).catch(() => {});
+              setShoppingList(updated);
             }
             resolve();
           } else {
@@ -120,27 +126,37 @@ export const MealTab: React.FC<MealTabProps> = ({
                 {
                   text: "追加",
                   onPress: () => {
-                    setManualShoppingList((prev) => {
-                      if (prev.some((p) => p.name === ing.name)) return prev;
-                      const updated = [
-                        ...prev,
-                        {
-                          id: Date.now() + Math.random(),
-                          name: ing.name,
-                          note: `${ing.missing}${ing.unit}必要`,
-                          category: "食品",
-                          priority: "medium" as const,
-                          quantity: ing.missing,
-                          unit: ing.unit,
-                          isPurchased: false,
-                        },
-                      ];
-                      saveShoppingList(updated).catch(() => {});
-                      return updated;
-                    });
-                    resolve();
-                  },
-                },
+                  const idx = ShoppingList.findIndex(
+                    (p) => p.name === ing.name && p.unit === ing.unit
+                  );
+                  let updated: ShoppingItem[];
+                  if (idx !== -1) {
+                    // 既存項目がある場合はquantityを加算
+                    updated = ShoppingList.map((item, i) =>
+                      i === idx
+                        ? { ...item, quantity: item.quantity + ing.missing }
+                        : item
+                    );
+                  } else {
+                    // 新規項目として追加
+                    updated = [
+                      ...ShoppingList,
+                      {
+                        id: Date.now() + Math.random(),
+                        name: ing.name,
+                        quantity: ing.missing,
+                        unit: ing.unit,
+                        note: `${ing.missing}${ing.unit}必要`,
+                        category: "食品",
+                        priority: "medium",
+                        isPurchased: false,
+                      },
+                    ];
+                  }
+                  saveShoppingList(updated).catch(() => {});
+                  setShoppingList(updated);
+                }
+              },
               ]);
             }, 50);
           }

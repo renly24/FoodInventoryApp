@@ -9,7 +9,10 @@ import {
 } from "react-native";
 import { MealTab } from "../../components/MealTab";
 import {
-  loadData,
+  loadInventory,
+  loadMealHistory,
+  loadRecipes,
+  loadShoppingList,
   saveInventory,
   saveMealHistory,
   saveShoppingList,
@@ -17,26 +20,29 @@ import {
 import { theme } from "../../styles/theme";
 import {
   InventoryItem,
-  ManualShoppingItem,
   MealRecord,
   Recipe,
+  ShoppingItem,
 } from "../../types";
 
 export default function MealsScreen() {
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [mealHistory, setMealHistory] = useState<MealRecord[]>([]);
-  const [manualShoppingList, setManualShoppingList] = useState<
-    ManualShoppingItem[]
+  const [ShoppingList, setShoppingList] = useState<
+    ShoppingItem[]
   >([]);
 
   useEffect(() => {
     const initializeData = async () => {
-      const data = await loadData();
-      setInventory(data.inventory);
-      setRecipes(data.recipes);
-      setMealHistory(data.mealHistory);
-      setManualShoppingList(data.manualShoppingList);
+      const ShoppingData = await loadShoppingList();
+      const inventoryData = await loadInventory();
+      const mealData = await loadMealHistory();
+      const recipeData = await loadRecipes();
+      setInventory(inventoryData);
+      setRecipes(recipeData);
+      setMealHistory(mealData);
+      setShoppingList(ShoppingData);
     };
     initializeData();
   }, []);
@@ -60,9 +66,9 @@ export default function MealsScreen() {
   };
 
   const handleUpdateShoppingList = async (
-    updatedList: ManualShoppingItem[]
+    updatedList: ShoppingItem[]
   ) => {
-    setManualShoppingList(updatedList);
+    setShoppingList(updatedList);
     try {
       await saveShoppingList(updatedList);
     } catch (e) {
@@ -90,8 +96,8 @@ export default function MealsScreen() {
           recipes={recipes}
           mealHistory={mealHistory}
           setMealHistory={handleUpdateMealHistory}
-          manualShoppingList={manualShoppingList}
-          setManualShoppingList={handleUpdateShoppingList}
+          ShoppingList={ShoppingList}
+          setShoppingList={handleUpdateShoppingList}
         />
       </View>
     </SafeAreaView>

@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   Alert,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -10,7 +11,6 @@ import {
 } from "react-native";
 import { saveRecipes } from "../services/storage";
 import { Ingredient, InventoryItem, Recipe } from "../types";
-import { CustomPicker } from "./CustomPicker";
 
 interface RecipeTabProps {
   inventory: InventoryItem[];
@@ -26,12 +26,16 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
   const [recipeName, setRecipeName] = useState("");
   const [selectedIngredient, setSelectedIngredient] = useState("");
   const [ingredientAmount, setIngredientAmount] = useState("");
+  const [ingredientUnit, setIngredientUnit] = useState("");
   const [currentIngredients, setCurrentIngredients] = useState<Ingredient[]>(
     []
   );
   const [isFormExpanded, setIsFormExpanded] = useState(false);
 
-  const ingredientOptions = useMemo(
+  // 検索・フィルター状態
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const ReceipeData = useMemo(
     () => [
       { label: "材料を選択してください", value: "" },
       ...inventory.map((i) => ({
@@ -42,46 +46,78 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
     [inventory]
   );
 
+  // プラットフォーム対応のアラート関数
+    const showAlert = (title: string, message?: string) => {
+      if (Platform.OS === "web") {
+        window.alert(message ? `${title}: ${message}` : title);
+      } else {
+        Alert.alert(title, message);
+      }
+    };
+
+  // プラットフォーム対応の確認ダイアログ関数
+    const showConfirm = (
+      title: string,
+      message: string,
+      onConfirm: () => void
+    ) => {
+      if (Platform.OS === "web") {
+        if (window.confirm(`${title}: ${message}`)) {
+          onConfirm();
+        }
+      } else {
+        Alert.alert(title, message, [
+          { text: "キャンセル", style: "cancel" },
+          { text: "削除", onPress: onConfirm },
+        ]);
+      }
+    };
+    
+    // フィルタリングされたアイテムリスト
+    const filteredItems = useMemo(() => {
+      let items = [...recipes];
+  
+      // 検索フィルター
+      if (searchQuery.trim()) {
+        const query = searchQuery.toLowerCase().trim();
+        items = items.filter((item) => item.name.toLowerCase().includes(query));
+      }
+  
+      return items;
+    }, [searchQuery]);
+
   const addIngredient = () => {
     if (
-      !selectedIngredient ||
-      !ingredientAmount ||
-      parseFloat(ingredientAmount) <= 0
-    ) {
-      Alert.alert("エラー", "材料と使用量を正しく入力してください");
-      return;
-    }
-    const amount = parseFloat(ingredientAmount);
-    const inventoryItem = inventory.find(
-      (item) => item.name === selectedIngredient
+    !selectedIngredient ||
+    !ingredientAmount ||
+    !ingredientUnit || // 単位も必須に
+    parseFloat(ingredientAmount) <= 0
+  ) {
+    Alert.alert("エラー", "材料名・数量・単位を正しく入力してください");
+    return;
+  }
+  const amount = parseFloat(ingredientAmount);
+  const exists = currentIngredients.find(
+    (ing) => ing.name === selectedIngredient
+  );
+  if (exists) {
+    setCurrentIngredients(
+      currentIngredients.map((ing) =>
+        ing.name === selectedIngredient
+          ? { ...ing, amount: ing.amount + amount }
+          : ing
+      )
     );
-    if (!inventoryItem) {
-      Alert.alert("エラー", "選択した材料が在庫にありません");
-      return;
-    }
-    const exists = currentIngredients.find(
-      (ing) => ing.name === selectedIngredient
-    );
-    if (exists) {
-      setCurrentIngredients(
-        currentIngredients.map((ing) =>
-          ing.name === selectedIngredient
-            ? { ...ing, amount: ing.amount + amount }
-            : ing
-        )
-      );
-    } else {
-      setCurrentIngredients([
-        ...currentIngredients,
-        { name: selectedIngredient, amount, unit: inventoryItem.unit },
-      ]);
-    }
-    setIngredientAmount("");
-    setSelectedIngredient("");
-  };
-
-  const removeIngredient = (index: number) =>
-    setCurrentIngredients(currentIngredients.filter((_, i) => i !== index));
+  } else {
+    setCurrentIngredients([
+      ...currentIngredients,
+      { name: selectedIngredient, amount, unit: ingredientUnit },
+    ]);
+  }
+  setIngredientAmount("");
+  setSelectedIngredient("");
+  setIngredientUnit("");
+};
 
   const saveRecipe = async () => {
     if (!recipeName.trim())
@@ -108,22 +144,21 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
     Alert.alert("成功", `レシピ「${recipeName}」を保存しました！`);
   };
 
-  const removeRecipe = (id: number) =>
-    Alert.alert("確認", "本当に削除しますか？", [
-      { text: "キャンセル", style: "cancel" },
-      {
-        text: "削除",
-        onPress: async () => {
-          const updated = recipes.filter((r) => r.id !== id);
-          setRecipes(updated);
-          try {
+  const removeRecipe = (id: number) => {
+    console.log("removeRecipe called, id:", id);
+    showConfirm("確認", "本当に削除しますか？", async () => {
+       try {
+        // 在庫リストから削除
+            const updated = recipes.filter((r) => r.id !== id);
+            setRecipes(updated);
             await saveRecipes(updated);
+            showAlert("成功", "アイテムを削除しました");
           } catch (e) {
-            Alert.alert("エラー", "削除の保存に失敗しました");
+            console.error("削除エラー:", e);
+            showAlert("エラー", "削除の保存に失敗しました");
           }
-        },
-      },
-    ]);
+        });
+      };  
 
   return (
     <View style={styles.container}>
@@ -141,74 +176,27 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
 
       {isFormExpanded && (
         <View style={styles.form}>
-          <Text style={styles.label}>料理名</Text>
-          <TextInput
-            style={styles.input}
-            value={recipeName}
-            onChangeText={setRecipeName}
-            placeholder="例: カレーライス"
-          />
-
-          <Text style={styles.label}>材料を選択</Text>
-          <CustomPicker
-            selectedValue={selectedIngredient}
-            onValueChange={setSelectedIngredient}
-            items={ingredientOptions}
-            placeholder="材料を選択してください"
-          />
-
-          <Text style={styles.label}>使用量</Text>
-          <TextInput
-            style={styles.input}
-            value={ingredientAmount}
-            onChangeText={setIngredientAmount}
-            placeholder="例: 2"
-            keyboardType="numeric"
-          />
-
-          <View style={styles.buttonRow}>
-            <TouchableOpacity style={styles.button} onPress={addIngredient}>
-              <Text style={styles.buttonText}>材料追加</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.button, styles.primaryButton]}
-              onPress={saveRecipe}
-            >
-              <Text style={styles.buttonText}>レシピ保存</Text>
-            </TouchableOpacity>
-          </View>
-        </View>
+                  <View style={styles.searchContainer}>
+                    <TextInput
+                      style={styles.searchInput}
+                      value={searchQuery}
+                      onChangeText={setSearchQuery}
+                      placeholder="🔍 商品名で検索..."
+                      placeholderTextColor="#999"
+                    />
+                  </View>
+                </View>
       )}
       <View style={styles.resultHeader}>
         <Text style={styles.resultCount}>
-          レシピ一覧 ({currentIngredients.length}品)
+          レシピ一覧 ({filteredItems.length}品)
         </Text>
       </View>
-
-      {currentIngredients.length > 0 && (
-        <View style={styles.currentIngredients}>
-          <Text style={styles.subTitle}>現在の材料</Text>
-          {currentIngredients.map((g, idx) => (
-            <View key={idx} style={styles.ingredientItem}>
-              <Text>
-                {g.name}: {g.amount} {g.unit}
-              </Text>
-              <TouchableOpacity
-                style={[styles.button, styles.dangerButton, styles.smallButton]}
-                onPress={() => removeIngredient(idx)}
-              >
-                <Text style={styles.buttonText}>削除</Text>
-              </TouchableOpacity>
-            </View>
-          ))}
-        </View>
-      )}
-
       <ScrollView style={styles.itemList}>
-        {recipes.length === 0 ? (
+        {filteredItems.length === 0 ? (
           <Text style={styles.emptyState}>レシピがありません</Text>
         ) : (
-          recipes.map((r) => (
+          filteredItems.map((r) => (
             <View key={r.id} style={styles.itemCard}>
               <View style={styles.itemHeader}>
                 <Text style={styles.itemName}>🍳 {r.name}</Text>
@@ -235,6 +223,24 @@ export const RecipeTab: React.FC<RecipeTabProps> = ({
 };
 
 const styles = StyleSheet.create({
+  // 検索バーのスタイル
+  searchContainer: {
+    marginBottom: 16,
+  },
+  searchInput: {
+    backgroundColor: "white",
+    borderWidth: 1,
+    borderColor: "#e0e0e0",
+    borderRadius: 25,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    fontSize: 16,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
+  },
   container: { flex: 1 },
   sectionHeader: {
     flexDirection: "row",
