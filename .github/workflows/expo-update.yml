@@ -1,0 +1,41 @@
+name: Expo Update (to channel=production)
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install deps
+        run: |
+          npm ci
+
+      # EAS CLI（Expoの公式CIツール）
+      - name: Install EAS CLI
+        run: npm i -g eas-cli
+
+      # ログイン（トークン使用）
+      - name: Expo login
+        run: eas whoami || eas login --token ${{ secrets.EXPO_TOKEN }}
+
+      # JSテスト/Lintがあればここで実行
+      # - name: Test
+      #   run: npm test -- --ci
+
+      # production チャンネルへ配信（Expo Go から開ける）
+      - name: Publish update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          eas update --branch production --message "CI publish $(git rev-parse --short HEAD)"
